@@ -14,7 +14,7 @@ namespace Cloud5mins.ShortenerTools.Core.Domain
         {
             PartitionKey = vanity;
             RowKey = Guid.NewGuid().ToString();
-            Datetime = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+            Datetime = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm");
         }
     }
 

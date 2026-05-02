@@ -9,23 +9,16 @@ namespace Cloud5mins.ShortenerTools
     {
         public static void Main()
         {
-            ShortenerSettings shortenerSettings = null;
-
             var host = new HostBuilder()
                 .ConfigureFunctionsWorkerDefaults()
                 .ConfigureServices((context, services) =>
                 {
-                    // Add our global configuration instance
                     services.AddSingleton(options =>
                     {
-                        var configuration = context.Configuration;
-                        shortenerSettings = new ShortenerSettings();
-                        configuration.Bind(shortenerSettings);
-                        return configuration;
+                        var settings = new ShortenerSettings();
+                        context.Configuration.Bind(settings);
+                        return settings;
                     });
-
-                    // Add our configuration class
-                    services.AddSingleton(options => { return shortenerSettings; });
                 })
                 .Build();
 

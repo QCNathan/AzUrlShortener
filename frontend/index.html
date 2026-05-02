@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--
+      Content Security Policy
+      - script-src 'self': only load scripts from our own origin (Vite bundles everything)
+      - style-src 'self' 'unsafe-inline': needed for Tailwind CSS and Recharts inline styles
+      - connect-src: allow MSAL token requests to Entra ID + our own API calls
+      - frame-src: MSAL uses hidden iframes for silent token renewal
+      - object-src/base-uri: lock down injection attack vectors
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="
+        default-src 'self';
+        script-src 'self';
+        style-src 'self' 'unsafe-inline';
+        img-src 'self' data: https:;
+        connect-src 'self' https://login.microsoftonline.com https://login.microsoft.com https://graph.microsoft.com https://*.windows.net;
+        frame-src https://login.microsoftonline.com https://login.microsoft.com;
+        font-src 'self' data:;
+        object-src 'none';
+        base-uri 'self';
+        form-action 'self';
+      "
+    />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>URL Shortener</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

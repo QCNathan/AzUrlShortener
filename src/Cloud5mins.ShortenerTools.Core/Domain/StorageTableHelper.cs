@@ -147,6 +147,9 @@ namespace Cloud5mins.ShortenerTools.Core.Domain
         public async Task<ShortUrlEntity> UpdateShortUrlEntity(ShortUrlEntity urlEntity)
         {
             ShortUrlEntity originalUrl = await GetShortUrlEntity(urlEntity);
+            if (originalUrl == null)
+                throw new InvalidOperationException($"Short URL '{urlEntity.RowKey}' was not found.");
+
             originalUrl.Url = urlEntity.Url;
             originalUrl.Title = urlEntity.Title;
             originalUrl.SchedulesPropertyRaw = JsonSerializer.Serialize<List<Schedule>>(urlEntity.Schedules);
@@ -183,6 +186,9 @@ namespace Cloud5mins.ShortenerTools.Core.Domain
         public async Task<ShortUrlEntity> ArchiveShortUrlEntity(ShortUrlEntity urlEntity)
         {
             ShortUrlEntity originalUrl = await GetShortUrlEntity(urlEntity);
+            if (originalUrl == null)
+                throw new InvalidOperationException($"Short URL '{urlEntity.RowKey}' was not found.");
+
             originalUrl.IsArchived = true;
 
             return await SaveShortUrlEntity(originalUrl);

@@ -3,7 +3,6 @@ using Microsoft.Azure.Functions.Worker;
 using Microsoft.Azure.Functions.Worker.Http;
 using Microsoft.Extensions.Logging;
 using System.Net;
-using System.Threading;
 using System.Threading.Tasks;
 
 namespace Cloud5mins.ShortenerTools.Functions
@@ -44,7 +43,16 @@ namespace Cloud5mins.ShortenerTools.Functions
                     newUrl.Clicks++;
                     await stgHelper.SaveClickStatsEntity(new ClickStatsEntity(newUrl.RowKey));
                     await stgHelper.SaveShortUrlEntity(newUrl);
-                    redirectUrl = WebUtility.UrlDecode(newUrl.ActiveUrl);
+
+                    var candidateUrl = newUrl.ActiveUrl;
+                    if (UrlValidationHelper.IsValidRedirectUrl(candidateUrl, out _))
+                    {
+                        redirectUrl = candidateUrl;
+                    }
+                    else
+                    {
+                        _logger.LogWarning("Stored URL failed safety validation; using fallback redirect.");
+                    }
                 }
             }
             else

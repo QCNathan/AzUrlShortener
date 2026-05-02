@@ -2,6 +2,14 @@
     "navigationFallback": {
         "rewrite": "/index.html"
     },
+    "globalHeaders": {
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "X-XSS-Protection": "1; mode=block",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+        "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+        "Content-Security-Policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.syncfusion.com; style-src 'self' 'unsafe-inline' https://cdn.syncfusion.com; font-src 'self' https://cdn.syncfusion.com; img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
+    },
     "routes": [
         {
           "route": "/urlmanager*",

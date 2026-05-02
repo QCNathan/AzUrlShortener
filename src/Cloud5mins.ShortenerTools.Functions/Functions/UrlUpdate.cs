@@ -29,8 +29,6 @@ Output:
 */
 
 using Cloud5mins.ShortenerTools.Core.Domain;
-// using Microsoft.Azure.WebJobs;
-// using Microsoft.Azure.WebJobs.Extensions.Http;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.Azure.Functions.Worker.Http;
 using Microsoft.Extensions.Logging;
@@ -38,7 +36,6 @@ using System;
 using System.IO;
 using System.Net;
 using System.Text.Json;
-using System.Threading;
 using System.Threading.Tasks;
 
 namespace Cloud5mins.ShortenerTools.Functions
@@ -92,12 +89,27 @@ namespace Cloud5mins.ShortenerTools.Functions
                     return badRequest;
                 }
 
-                // Validates if input.url is a valid aboslute url, aka is a complete refrence to the resource, ex: http(s)://google.com
-                if (!Uri.IsWellFormedUriString(input.Url, UriKind.Absolute))
+                // Validates scheme (http/https only) and blocks SSRF-reachable hosts.
+                if (!UrlValidationHelper.IsValidRedirectUrl(input.Url, out string urlError))
                 {
                     var badRequest = req.CreateResponse(HttpStatusCode.BadRequest);
-                    await badRequest.WriteAsJsonAsync(new { Message = $"{input.Url} is not a valid absolute Url. The Url parameter must start with 'http://' or 'http://'." });
+                    await badRequest.WriteAsJsonAsync(new { Message = urlError });
                     return badRequest;
+                }
+
+                // Validate each schedule's AlternativeUrl.
+                if (input.Schedules != null)
+                {
+                    foreach (var schedule in input.Schedules)
+                    {
+                        if (!string.IsNullOrEmpty(schedule.AlternativeUrl) &&
+                            !UrlValidationHelper.IsValidRedirectUrl(schedule.AlternativeUrl, out string schedError))
+                        {
+                            var badRequest = req.CreateResponse(HttpStatusCode.BadRequest);
+                            await badRequest.WriteAsJsonAsync(new { Message = $"Schedule URL is invalid: {schedError}" });
+                            return badRequest;
+                        }
+                    }
                 }
 
                 StorageTableHelper stgHelper = new StorageTableHelper(_settings.DataStorage);
@@ -111,8 +123,8 @@ namespace Cloud5mins.ShortenerTools.Functions
             {
                 _logger.LogError(ex, "An unexpected error was encountered.");
 
-                var badRequest = req.CreateResponse(HttpStatusCode.BadRequest);
-                await badRequest.WriteAsJsonAsync(new { ex.Message });
+                var badRequest = req.CreateResponse(HttpStatusCode.InternalServerError);
+                await badRequest.WriteAsJsonAsync(new { Message = "An unexpected error occurred. Please try again later." });
                 return badRequest;
             }
 

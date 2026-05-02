@@ -64,8 +64,8 @@ namespace Cloud5mins.ShortenerTools.Functions
             catch (Exception ex)
             {
                 _logger.LogError(ex, "An unexpected error was encountered.");
-                var badres = req.CreateResponse(HttpStatusCode.BadRequest);
-                await badres.WriteAsJsonAsync(new { ex.Message });
+                var badres = req.CreateResponse(HttpStatusCode.InternalServerError);
+                await badres.WriteAsJsonAsync(new { Message = "An unexpected error occurred. Please try again later." });
                 return badres;
             }
 

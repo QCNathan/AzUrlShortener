@@ -29,7 +29,6 @@ using System;
 using System.IO;
 using System.Net;
 using System.Text.Json;
-using System.Threading;
 using System.Threading.Tasks;
 
 namespace Cloud5mins.ShortenerTools.Functions
@@ -48,7 +47,7 @@ namespace Cloud5mins.ShortenerTools.Functions
 
         [Function("UrlCreate")]
         public async Task<HttpResponseData> Run(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "get", "post", Route = "api/UrlCreate")] HttpRequestData req,
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "api/UrlCreate")] HttpRequestData req,
             ExecutionContext context
         )
         {
@@ -83,19 +82,42 @@ namespace Cloud5mins.ShortenerTools.Functions
                     return badResponse;
                 }
 
-                // Validates if input.url is a valid aboslute url, aka is a complete refrence to the resource, ex: http(s)://google.com
-                if (!Uri.IsWellFormedUriString(input.Url, UriKind.Absolute))
+                // Validates scheme (http/https only) and blocks SSRF-reachable hosts.
+                if (!UrlValidationHelper.IsValidRedirectUrl(input.Url, out string urlError))
                 {
                     var badResponse = req.CreateResponse(HttpStatusCode.BadRequest);
-                    await badResponse.WriteAsJsonAsync(new { Message = $"{input.Url} is not a valid absolute Url. The Url parameter must start with 'http://' or 'http://'." });
+                    await badResponse.WriteAsJsonAsync(new { Message = urlError });
                     return badResponse;
                 }
-
-                StorageTableHelper stgHelper = new StorageTableHelper(_settings.DataStorage);
 
                 string longUrl = input.Url.Trim();
                 string vanity = string.IsNullOrWhiteSpace(input.Vanity) ? "" : input.Vanity.Trim();
                 string title = string.IsNullOrWhiteSpace(input.Title) ? "" : input.Title.Trim();
+
+                // Validate vanity: alphanumeric, hyphens, underscores only.
+                if (!string.IsNullOrEmpty(vanity) && !UrlValidationHelper.IsValidVanity(vanity, out string vanityError))
+                {
+                    var badResponse = req.CreateResponse(HttpStatusCode.BadRequest);
+                    await badResponse.WriteAsJsonAsync(new { Message = vanityError });
+                    return badResponse;
+                }
+
+                // Validate each schedule's AlternativeUrl.
+                if (input.Schedules != null)
+                {
+                    foreach (var schedule in input.Schedules)
+                    {
+                        if (!string.IsNullOrEmpty(schedule.AlternativeUrl) &&
+                            !UrlValidationHelper.IsValidRedirectUrl(schedule.AlternativeUrl, out string schedError))
+                        {
+                            var badResponse = req.CreateResponse(HttpStatusCode.BadRequest);
+                            await badResponse.WriteAsJsonAsync(new { Message = $"Schedule URL is invalid: {schedError}" });
+                            return badResponse;
+                        }
+                    }
+                }
+
+                StorageTableHelper stgHelper = new StorageTableHelper(_settings.DataStorage);
 
 
                 ShortUrlEntity newRow;
@@ -126,8 +148,8 @@ namespace Cloud5mins.ShortenerTools.Functions
             {
                 _logger.LogError(ex, "An unexpected error was encountered.");
 
-                var badResponse = req.CreateResponse(HttpStatusCode.BadRequest);
-                await badResponse.WriteAsJsonAsync(new { ex.Message });
+                var badResponse = req.CreateResponse(HttpStatusCode.InternalServerError);
+                await badResponse.WriteAsJsonAsync(new { Message = "An unexpected error occurred. Please try again later." });
                 return badResponse;
             }
 

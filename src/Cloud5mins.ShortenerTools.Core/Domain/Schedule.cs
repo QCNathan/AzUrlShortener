@@ -5,8 +5,8 @@ namespace Cloud5mins.ShortenerTools.Core.Domain
 {
     public class Schedule
     {
-        public DateTime Start { get; set; } = DateTime.Now.AddMonths(-6);
-        public DateTime End { get; set; } = DateTime.Now.AddMonths(6);
+        public DateTime Start { get; set; } = DateTime.UtcNow.AddMonths(-6);
+        public DateTime End { get; set; } = DateTime.UtcNow.AddMonths(6);
 
         public string AlternativeUrl { get; set; } = "";
         public string Cron { get; set; } = "* * * * *";

@@ -92,14 +92,19 @@ namespace Cloud5mins.ShortenerTools.Core.Domain
 
         public static ShortUrlEntity GetEntity(string longUrl, string endUrl, string title, Schedule[] schedules)
         {
-            return new ShortUrlEntity
+            var entity = new ShortUrlEntity
             {
                 PartitionKey = endUrl.First().ToString(),
                 RowKey = endUrl,
                 Url = longUrl,
                 Title = title,
-                Schedules = schedules.ToList<Schedule>()
             };
+            if (schedules?.Length > 0)
+            {
+                entity.Schedules = schedules.ToList<Schedule>();
+                entity.SchedulesPropertyRaw = JsonSerializer.Serialize<List<Schedule>>(entity.Schedules);
+            }
+            return entity;
         }
 
         private string GetActiveUrl()

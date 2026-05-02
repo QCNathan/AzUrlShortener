@@ -46,7 +46,7 @@ namespace Cloud5mins.ShortenerTools.Functions
 
         public UrlArchive(ILoggerFactory loggerFactory, ShortenerSettings settings)
         {
-            _logger = loggerFactory.CreateLogger<UrlList>();
+            _logger = loggerFactory.CreateLogger<UrlArchive>();
             _settings = settings;
         }
 

@@ -6,6 +6,8 @@ namespace Cloud5mins.ShortenerTools.Core.Domain
     public class StorageTableHelper
     {
         private string StorageConnectionString { get; set; }
+        private CloudTable _urlsTable;
+        private CloudTable _statsTable;
 
         public StorageTableHelper() { }
 
@@ -13,31 +15,24 @@ namespace Cloud5mins.ShortenerTools.Core.Domain
         {
             StorageConnectionString = storageConnectionString;
         }
-        public CloudStorageAccount CreateStorageAccountFromConnectionString()
-        {
-            CloudStorageAccount storageAccount = CloudStorageAccount.Parse(StorageConnectionString);
-            return storageAccount;
-        }
 
         private CloudTable GetTable(string tableName)
         {
-            CloudStorageAccount storageAccount = CreateStorageAccountFromConnectionString();
+            CloudStorageAccount storageAccount = CloudStorageAccount.Parse(StorageConnectionString);
             CloudTableClient tableClient = storageAccount.CreateCloudTableClient(new TableClientConfiguration());
             CloudTable table = tableClient.GetTableReference(tableName);
             table.CreateIfNotExists();
-
             return table;
         }
+
         private CloudTable GetUrlsTable()
         {
-            CloudTable table = GetTable("UrlsDetails");
-            return table;
+            return _urlsTable ??= GetTable("UrlsDetails");
         }
 
         private CloudTable GetStatsTable()
         {
-            CloudTable table = GetTable("ClickStats");
-            return table;
+            return _statsTable ??= GetTable("ClickStats");
         }
 
         public async Task<ShortUrlEntity> GetShortUrlEntity(ShortUrlEntity row)
@@ -55,8 +50,8 @@ namespace Cloud5mins.ShortenerTools.Core.Domain
             var lstShortUrl = new List<ShortUrlEntity>();
             do
             {
-                // Retreiving all entities that are NOT the NextId entity 
-                // (it's the only one in the partion "KEY")
+                // Retreiving all entities that are NOT the NextId entity
+                // (it's the only one in the partition "KEY")
                 TableQuery<ShortUrlEntity> rangeQuery = new TableQuery<ShortUrlEntity>().Where(
                     filter: TableQuery.GenerateFilterCondition("RowKey", QueryComparisons.NotEqual, "KEY"));
 
@@ -75,30 +70,20 @@ namespace Cloud5mins.ShortenerTools.Core.Domain
         public async Task<ShortUrlEntity> GetShortUrlEntityByVanity(string vanity)
         {
             var tblUrls = GetUrlsTable();
-            TableContinuationToken token = null;
-            ShortUrlEntity shortUrlEntity = null;
-            do
-            {
-                TableQuery<ShortUrlEntity> query = new TableQuery<ShortUrlEntity>().Where(
-                    filter: TableQuery.GenerateFilterCondition("RowKey", QueryComparisons.Equal, vanity));
-                var queryResult = await tblUrls.ExecuteQuerySegmentedAsync(query, token);
-                shortUrlEntity = queryResult.Results.FirstOrDefault();
-            } while (token != null);
-
-            return shortUrlEntity;
+            TableQuery<ShortUrlEntity> query = new TableQuery<ShortUrlEntity>().Where(
+                filter: TableQuery.GenerateFilterCondition("RowKey", QueryComparisons.Equal, vanity));
+            var queryResult = await tblUrls.ExecuteQuerySegmentedAsync(query, null);
+            return queryResult.Results.FirstOrDefault();
         }
+
         public async Task SaveClickStatsEntity(ClickStatsEntity newStats)
         {
-            TableOperation insOperation = TableOperation.InsertOrMerge(newStats);
-            TableResult result = await GetStatsTable().ExecuteAsync(insOperation);
+            TableOperation insOperation = TableOperation.Insert(newStats);
+            await GetStatsTable().ExecuteAsync(insOperation);
         }
 
         public async Task<ShortUrlEntity> SaveShortUrlEntity(ShortUrlEntity newShortUrl)
         {
-           
-            // serializing the collection easier on json shares
-            //newShortUrl.SchedulesPropertyRaw = JsonSerializer.Serialize<List<Schedule>>(newShortUrl.Schedules);
-
             TableOperation insOperation = TableOperation.InsertOrMerge(newShortUrl);
             TableResult result = await GetUrlsTable().ExecuteAsync(insOperation);
             ShortUrlEntity eShortUrl = result.Result as ShortUrlEntity;
@@ -116,6 +101,7 @@ namespace Cloud5mins.ShortenerTools.Core.Domain
             ShortUrlEntity eShortUrl = await GetShortUrlEntity(row);
             return (eShortUrl != null);
         }
+
         public async Task<int> GetNextTableId()
         {
             //Get current ID
@@ -136,13 +122,10 @@ namespace Cloud5mins.ShortenerTools.Core.Domain
 
             //Update
             TableOperation updOperation = TableOperation.InsertOrMerge(entity);
-
-            // Execute the operation.
             await GetUrlsTable().ExecuteAsync(updOperation);
 
             return entity.Id;
         }
-
 
         public async Task<ShortUrlEntity> UpdateShortUrlEntity(ShortUrlEntity urlEntity)
         {
@@ -154,31 +137,31 @@ namespace Cloud5mins.ShortenerTools.Core.Domain
             return await SaveShortUrlEntity(originalUrl);
         }
 
-
         public async Task<List<ClickStatsEntity>> GetAllStatsByVanity(string vanity)
         {
-            var tblUrls = GetStatsTable();
+            var tblStats = GetStatsTable();
             TableContinuationToken token = null;
-            var lstShortUrl = new List<ClickStatsEntity>();
+            var lstStats = new List<ClickStatsEntity>();
             do
             {
                 TableQuery<ClickStatsEntity> rangeQuery;
 
-                if(string.IsNullOrEmpty(vanity)){
+                if (string.IsNullOrEmpty(vanity))
+                {
                     rangeQuery = new TableQuery<ClickStatsEntity>();
                 }
-                else{
+                else
+                {
                     rangeQuery = new TableQuery<ClickStatsEntity>().Where(
-                    filter: TableQuery.GenerateFilterCondition("PartitionKey", QueryComparisons.Equal, vanity));
+                        filter: TableQuery.GenerateFilterCondition("PartitionKey", QueryComparisons.Equal, vanity));
                 }
 
-                var queryResult = await tblUrls.ExecuteQuerySegmentedAsync(rangeQuery, token);
-                lstShortUrl.AddRange(queryResult.Results as List<ClickStatsEntity>);
+                var queryResult = await tblStats.ExecuteQuerySegmentedAsync(rangeQuery, token);
+                lstStats.AddRange(queryResult.Results as List<ClickStatsEntity>);
                 token = queryResult.ContinuationToken;
             } while (token != null);
-            return lstShortUrl;
+            return lstStats;
         }
-
 
         public async Task<ShortUrlEntity> ArchiveShortUrlEntity(ShortUrlEntity urlEntity)
         {
